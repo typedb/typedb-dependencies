@@ -23,6 +23,8 @@ _CRATE_TYPES = {
 
 _DEFAULT_RUST_EDITION = "2024"
 
+_CARGO_PROPERTY_TAG_PREFIX = "cargo."
+
 _BIN_ENTRY_POINT = "main.rs"
 _LIB_ENTRY_POINT = "lib.rs"
 
@@ -256,6 +258,17 @@ def _get_properties(target, ctx, source_files, crate_info):
        properties["entry.point.path"] = _src_relpath(target, ctx, entry_point_file)
     for dep in _crate_deps_info(target, crate_info).items():
         properties["deps." + dep[0]] = dep[1]
+
+    # A target can override or extend any generated manifest property via tags of the form
+    # "cargo.<key>=<value>", e.g. when its bazel crate_root is a generated file and the cargo
+    # build uses a checked-in shim instead:
+    #   tags = ["cargo.entry.point.path=lib.rs", "cargo.build.deps.tonic-build=version=^0.12"]
+    for tag in ctx.rule.attr.tags:
+        if tag.startswith(_CARGO_PROPERTY_TAG_PREFIX):
+            key, sep, value = tag[len(_CARGO_PROPERTY_TAG_PREFIX):].partition("=")
+            if not sep:
+                fail("malformed cargo property tag on {}: '{}'".format(target.label, tag))
+            properties[key] = value
     return properties
 
 def _crate_deps_info(target, crate_info):

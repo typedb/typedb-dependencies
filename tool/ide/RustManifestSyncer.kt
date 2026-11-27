@@ -29,6 +29,7 @@ import com.typedb.dependencies.tool.ide.RustManifestSyncer.ShellArgs.QUERY
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.ShellArgs.RUST_TARGETS_QUERY
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.Paths.CARGO_TOML
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.Paths.MANIFEST_PROPERTIES_SUFFIX
+import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.TargetProperties.Keys.BUILD_DEPS_PREFIX
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.TargetProperties.Keys.CRATE_TYPE
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.TargetProperties.Keys.DEPS_PREFIX
 import com.typedb.dependencies.tool.ide.RustManifestSyncer.WorkspaceSyncer.TargetProperties.Keys.EDITION
@@ -291,6 +292,28 @@ class RustManifestSyncer : Callable<Unit> {
                     }
                 }
 
+                // Build deps come from "cargo.build.deps.*" tags on the bazel target (there is no
+                // cargo_build_script on the bazel side to derive them from). They are rendered with
+                // an inline version and default features on: build scripts like tonic-build need
+                // their default codegen features, and the dep must not depend on the generated
+                // root manifest's [workspace.dependencies].
+                if (properties.buildDeps.isNotEmpty()) {
+                    cargoToml.createSubConfig().apply {
+                        cargoToml.set<Config>("build-dependencies", this)
+                        properties.buildDeps.sortedBy { it.name }.forEach { dep ->
+                            set<Config>(dep.name, orderedConfig().apply {
+                                when (dep) {
+                                    is TargetProperties.Dependency.Crate -> set<String>("version", dep.version)
+                                    else -> throw IllegalStateException(
+                                            "[build-dependencies] entry '${dep.name}' must be a crates.io crate (version=...)"
+                                    )
+                                }
+                                if (dep.features.isNotEmpty()) set<List<String>>("features", dep.features.sorted())
+                            })
+                        }
+                    }
+                }
+
                 cargoToml.addDevDependencies()
                 cargoToml.addBenches()
                 cargoToml.addTests()
@@ -392,6 +415,7 @@ class RustManifestSyncer : Callable<Unit> {
                 val edition: String?,
                 val entryPointPath: Path?,
                 val deps: Collection<Dependency>,
+                val buildDeps: Collection<Dependency> = emptyList(),
                 val bins: MutableCollection<TargetProperties>,
                 val tests: MutableCollection<TargetProperties>,
                 val benches: MutableCollection<TargetProperties>,
@@ -574,6 +598,7 @@ class RustManifestSyncer : Callable<Unit> {
                                 version = props.getProperty(VERSION),
                                 edition = props.getProperty(EDITION, "2024"),
                                 deps = parseDependencies(extractDependencyEntries(props), workspaceRefs),
+                                buildDeps = parseDependencies(extractDependencyEntries(props, BUILD_DEPS_PREFIX), workspaceRefs),
                                 entryPointPath = props.getProperty(ENTRY_POINT_PATH)?.let { Path(it) },
                                 cratePath = props.getProperty(PATH),
                                 bins = mutableListOf(),
@@ -593,6 +618,7 @@ class RustManifestSyncer : Callable<Unit> {
                                 enabledFeatures = (base.enabledFeatures + properties.enabledFeatures).distinct(),
                                 features = (base.features + properties.features).distinct(),
                                 deps = Dependency.unionByName(base.deps + properties.deps),
+                                buildDeps = Dependency.unionByName(base.buildDeps + properties.buildDeps),
                         )
                     };
                     return base;
@@ -625,11 +651,11 @@ class RustManifestSyncer : Callable<Unit> {
                     return merged.copy(deps = Dependency.unionByName(requests))
                 }
 
-                private fun extractDependencyEntries(props: Properties): Map<String, String> {
+                private fun extractDependencyEntries(props: Properties, prefix: String = DEPS_PREFIX): Map<String, String> {
                     return props.entries
                             .map { it.key.toString() to it.value.toString() }
-                            .filter { it.first.startsWith("$DEPS_PREFIX.") }
-                            .associate { it.first.removePrefix("$DEPS_PREFIX.") to it.second }
+                            .filter { it.first.startsWith("$prefix.") }
+                            .associate { it.first.removePrefix("$prefix.") to it.second }
                 }
 
                 private fun parseDependencies(raw: Map<String, String>, workspaceRefs: JsonObject): Collection<Dependency> {
@@ -638,6 +664,7 @@ class RustManifestSyncer : Callable<Unit> {
             }
 
             private object Keys {
+                const val BUILD_DEPS_PREFIX = "build.deps"
                 const val CRATE_TYPE = "crate_type"
                 const val DEPS_PREFIX = "deps"
                 const val EDITION = "edition"
