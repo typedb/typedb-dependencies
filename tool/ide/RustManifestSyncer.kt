@@ -75,16 +75,11 @@ class RustManifestSyncer : Callable<Unit> {
         val workspaceRefs = loadWorkspaceRefs();
         val rustTargets = rustTargets(shell, workspaceDir)
         validateTargets(rustTargets)
-        loadRustToolchainAndExternalDeps(rustTargets)
         WorkspaceSyncer(workspaceDir, workspaceRefs, logger, shell).sync()
     }
 
     private fun validateTargets(targets: List<String>) {
         shell.execute(command = listOf(BAZEL, BUILD) + targets + "--build=false", baseDir = workspaceDir)
-    }
-
-    private fun loadRustToolchainAndExternalDeps(rustTargets: List<String>) {
-        shell.execute(command = listOf(BAZEL, BUILD) + rustTargets + "--keep_going", baseDir = workspaceDir, throwOnError = false)
     }
 
     private fun loadWorkspaceRefs(): JsonObject {
