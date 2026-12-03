@@ -70,7 +70,7 @@ jobs:
     needs: build
     if: >-
       github.repository_owner == 'typedb' &&
-      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
+      (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/master')
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bazel
