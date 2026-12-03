@@ -3,13 +3,11 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 name: Set up Bazel
-description: Installs Bazel with GitHub caches and the shared TypeDB remote cache, which it writes to only with a credential.
+description: Installs Bazel with GitHub caches and the shared TypeDB remote cache.
 
 inputs:
   cache-credential:
-    description: Service account key (JSON) with write access to the remote cache. Empty means read-only.
-    required: false
-    default: ""
+    description: Service account key (JSON) for writing to the remote cache. Without it, the cache is read-only.
 
 runs:
   using: composite
