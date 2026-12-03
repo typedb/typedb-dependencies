@@ -1,0 +1,115 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: Build
+
+# Runs on every push and PR. The Maven snapshot is deployed after a successful build of master or development
+# in typedb/typedb-dependencies, or of any branch there when started manually.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  BAZEL_CACHE_URL: https://storage.googleapis.com/typedb-engineers-bazel-remote-cache-europe-west1
+  CARGO_BAZEL_GENERATOR_URL: https://repo.typedb.com/public/public-tools/raw/versions/0.0.0/cargo-bazel-linux-x86_64
+
+jobs:
+  build:
+    name: Build & checkstyle
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      # Bazel's git_repository deletes .git right after a fetch, which races git's detached background maintenance.
+      - run: git config --global maintenance.auto false && git config --global gc.auto 0
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
+          bazelrc: |
+            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
+            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+      - run: sudo apt-get update && sudo apt-get install -y libtinfo5
+      - name: Build everything
+        run: bazel build //...
+      - name: Checkstyle
+        run: bazel test $(bazel query 'kind(checkstyle_test, //... except tool/ide/...)')
+
+  validate-all-maven-deps-build:
+    name: Build all Maven dependencies
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: git config --global maintenance.auto false && git config --global gc.auto 0
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
+          bazelrc: |
+            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
+            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+      - run: sudo apt-get update && sudo apt-get install -y libtinfo5
+      - name: Build all Maven dependencies
+        run: |
+          git apply .github/validate_all_maven_includes.patch
+          bazel build @typedb_maven//...
+
+  rust-ide-sync:
+    name: Rust IDE sync
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: git config --global maintenance.auto false && git config --global gc.auto 0
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
+          bazelrc: |
+            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
+            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+      - name: Sync and verify the Rust IDE test workspace
+        run: |
+          library/crates/get_cargo.sh
+          export PATH=$PATH:$PWD
+          cd tool/ide/test/
+          bazel test $(bazel query 'kind(checkstyle_test, //...)') --test_output=streamed
+          tool/ide/rust/verify.sh
+
+  deploy-maven-snapshot:
+    name: Deploy Maven snapshot
+    runs-on: ubuntu-22.04
+    needs: build
+    if: >-
+      github.repository_owner == 'typedb' && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/development')))
+    steps:
+      - uses: actions/checkout@v4
+      - run: git config --global maintenance.auto false && git config --global gc.auto 0
+      - uses: bazel-contrib/setup-bazel@0.15.0
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+          repository-cache: true
+          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
+          bazelrc: |
+            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
+            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+      - name: Deploy Maven snapshot
+        env:
+          DEPLOY_MAVEN_USERNAME: ${{ vars.REPO_TYPEDB_USERNAME }}
+          DEPLOY_MAVEN_PASSWORD: ${{ secrets.REPO_TYPEDB_PASSWORD }}
+        run: bazel run --define version=$(git rev-parse HEAD) //common/java:deploy-maven -- snapshot
