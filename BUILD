@@ -6,7 +6,7 @@ load("//tool/checkstyle:rules.bzl", "checkstyle_test")
 
 checkstyle_test(
     name = "checkstyle",
-    include = glob(["*", ".github/workflows/*"]),
+    include = glob(["*", ".github/actions/*/*", ".github/workflows/*"]),
     exclude = glob(["*.md"]) + [
         ".bazelversion",
         ".bazel-remote-cache.rc",

@@ -1,0 +1,28 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: Set up Bazel
+description: Installs Bazel with GitHub caches and the shared TypeDB remote cache, which it writes to only with a credential.
+
+inputs:
+  cache-credential:
+    description: Service account key (JSON) with write access to the remote cache. Empty means read-only.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # Bazel's git_repository deletes .git right after a fetch, which races git's detached background maintenance.
+    - shell: bash
+      run: git config --global maintenance.auto false && git config --global gc.auto 0
+    - uses: bazel-contrib/setup-bazel@0.15.0
+      with:
+        bazelisk-cache: true
+        disk-cache: true
+        repository-cache: true
+        google-credentials: ${{ inputs.cache-credential }}
+        bazelrc: |
+          build --remote_cache https://storage.googleapis.com/typedb-engineers-bazel-remote-cache-europe-west1
+          build --remote_upload_local_results=${{ inputs.cache-credential != '' }}

@@ -4,8 +4,7 @@
 
 name: Build
 
-# Runs on every push and PR. The Maven snapshot is deployed after a successful build of master or development
-# in typedb/typedb-dependencies, or of any branch there when started manually.
+# Runs on every push and PR
 on:
   push:
   pull_request:
@@ -19,7 +18,6 @@ permissions:
   contents: read
 
 env:
-  BAZEL_CACHE_URL: https://storage.googleapis.com/typedb-engineers-bazel-remote-cache-europe-west1
   CARGO_BAZEL_GENERATOR_URL: https://repo.typedb.com/public/public-tools/raw/versions/0.0.0/cargo-bazel-linux-x86_64
 
 jobs:
@@ -28,17 +26,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      # Bazel's git_repository deletes .git right after a fetch, which races git's detached background maintenance.
-      - run: git config --global maintenance.auto false && git config --global gc.auto 0
-      - uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: ./.github/actions/setup-bazel
         with:
-          bazelisk-cache: true
-          disk-cache: true
-          repository-cache: true
-          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
-          bazelrc: |
-            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
-            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+          cache-credential: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
       - run: sudo apt-get update && sudo apt-get install -y libtinfo5
       - name: Build everything
         run: bazel build //...
@@ -50,16 +40,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - run: git config --global maintenance.auto false && git config --global gc.auto 0
-      - uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: ./.github/actions/setup-bazel
         with:
-          bazelisk-cache: true
-          disk-cache: true
-          repository-cache: true
-          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
-          bazelrc: |
-            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
-            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+          cache-credential: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
       - run: sudo apt-get update && sudo apt-get install -y libtinfo5
       - name: Build all Maven dependencies
         run: |
@@ -71,16 +54,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - run: git config --global maintenance.auto false && git config --global gc.auto 0
-      - uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: ./.github/actions/setup-bazel
         with:
-          bazelisk-cache: true
-          disk-cache: true
-          repository-cache: true
-          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
-          bazelrc: |
-            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
-            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+          cache-credential: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
       - name: Sync and verify the Rust IDE test workspace
         run: |
           library/crates/get_cargo.sh
@@ -98,16 +74,9 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/development')))
     steps:
       - uses: actions/checkout@v4
-      - run: git config --global maintenance.auto false && git config --global gc.auto 0
-      - uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: ./.github/actions/setup-bazel
         with:
-          bazelisk-cache: true
-          disk-cache: true
-          repository-cache: true
-          google-credentials: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
-          bazelrc: |
-            build --remote_cache ${{ env.BAZEL_CACHE_URL }}
-            build --remote_upload_local_results=${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON != '' }}
+          cache-credential: ${{ secrets.BAZEL_CACHE_CREDENTIAL_JSON }}
       - name: Deploy Maven snapshot
         env:
           DEPLOY_MAVEN_USERNAME: ${{ vars.REPO_TYPEDB_USERNAME }}
