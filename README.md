@@ -1,6 +1,6 @@
 # TypeDB Dependencies
 
-[![Factory](https://factory.vaticle.com/api/status/typedb/typedb-dependencies/badge.svg)](https://factory.vaticle.com/typedb/typedb-dependencies)
+[![Build](https://github.com/typedb/typedb-dependencies/actions/workflows/build.yml/badge.svg)](https://github.com/typedb/typedb-dependencies/actions/workflows/build.yml)
 
 Bazel dependencies and build tools for [@typedb](https://github.com/typedb) repositories.
 
