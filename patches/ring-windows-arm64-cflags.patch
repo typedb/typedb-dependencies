@@ -1,0 +1,14 @@
+--- build.rs
++++ build.rs
+@@ -310,6 +310,11 @@
+     let endian = env::var("CARGO_CFG_TARGET_ENDIAN").unwrap();
+     let is_little_endian = endian == "little";
+ 
++    // Under Bazel's rules_rust, CFLAGS holds the MSVC toolchain's flags, which the clang required below cannot parse.
++    if arch == AARCH64 && os == WINDOWS {
++        env::remove_var("CFLAGS");
++    }
++
+     let is_git = fs::metadata(c_root_dir.join(".git")).is_ok();
+ 
+     // Published builds are always built in release mode.
