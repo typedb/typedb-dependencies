@@ -6,7 +6,7 @@
  
 +    // Under Bazel's rules_rust, CFLAGS holds the MSVC toolchain's flags, which the clang required below cannot parse.
 +    if arch == AARCH64 && os == WINDOWS {
-+        env::remove_var("CFLAGS");
++        std::env::remove_var("CFLAGS");
 +    }
 +
      let is_git = fs::metadata(c_root_dir.join(".git")).is_ok();
