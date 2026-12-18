@@ -20,6 +20,7 @@ platform_extension = {
     "linux-x86_64": "tar.gz",
     "mac-arm64": "zip",
     "mac-x86_64": "zip",
+    "windows-arm64": "zip",
     "windows-x86_64": "zip",
 }
 

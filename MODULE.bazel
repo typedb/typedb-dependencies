@@ -204,6 +204,7 @@ crate.from_cargo(
     manifests = ["//:library/crates/Cargo.toml"],
     supported_platform_triples = [
         "aarch64-apple-darwin",
+        "aarch64-pc-windows-msvc",
         "aarch64-unknown-linux-gnu",
         "x86_64-apple-darwin",
         "x86_64-pc-windows-msvc",
@@ -245,6 +246,14 @@ crate.annotation(
     crate = "protobuf-build",
     patches = ["//patches:protobuf-build-include.patch", "//patches:protobuf-build-protoc.patch"],
     data_glob = ["include/**"],
+)
+crate.annotation(
+    crate = "ring",
+    # ring builds with clang on Windows ARM64; the LLVM path is where GitHub's windows-11-arm runner installs it
+    patches = ["//patches:ring-windows-arm64-cflags.patch"],
+    build_script_env = {
+        "CC_aarch64_pc_windows_msvc": "C:/Program Files/LLVM/bin/clang.exe",
+    },
 )
 crate.annotation(
     crate = "raft-proto",
@@ -393,7 +402,7 @@ bazel_dep(name = "typedb_bazel_distribution", version = "0.0.0")
 git_override(
     module_name = "typedb_bazel_distribution",
     remote = "https://github.com/typedb/bazel-distribution",
-    commit = "2c4ca1ecc120833323e9323b130ae4c647f8468f",
+    commit = "fc408ecc207030e3b39f69d684f09ad105a77ad3",
 )
 
 # ===========================================================
