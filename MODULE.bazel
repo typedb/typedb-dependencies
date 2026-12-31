@@ -218,6 +218,11 @@ crate.annotation(
     crate = "cbindgen",
     gen_binaries = ["cbindgen"],
 )
+# rules_rust forces NUM_JOBS=1 for every build script; let the cc and cmake crates compile C/C++ sources in parallel.
+crate.annotation(
+    crate = "*",
+    build_script_env = {"NUM_JOBS": "4"},
+)
 crate.annotation(
     crate = "librocksdb-sys",
     rustc_flags = ["-C", "opt-level=3"],
